@@ -61,9 +61,7 @@ jobs:
       RELEASE_TAG: ${{ inputs.version }}
       OPERATION: ${{ inputs.operation }}
       EXPECTED_PUBLIC_KEY: ${{ vars.RELEASE_SIGNING_PUBLIC_KEY }}
-      # Explicit schema-3 build/sign authorization is scoped to this protected
-      # owner-dispatched job. Future schema revisions require new review.
-      RELEASE_SCHEMA_APPROVAL: REVIEWED-SCHEMA-3
+      # Schema approval is selected from the frozen release tag below.
       PINNED_SOURCE_INPUT: ${{ inputs.source_sha }}
       SOURCE_TOKEN_PRESENT: ${{ secrets.PORTAL_SOURCE_READ_TOKEN != '' }}
       SIGNING_KEY_PRESENT: ${{ secrets.RELEASE_SIGNING_PRIVATE_KEY_PEM != '' }}
@@ -83,6 +81,19 @@ jobs:
           MANUAL_VERSION: ${{ inputs.version }}
           MANUAL_SOURCE_SHA: ${{ inputs.source_sha }}
         run: node scripts/resolve-release-candidate.mjs
+      - name: Select exact reviewed schema publication approval
+        if: ${{ inputs.operation != 'RETRY-INSTALLER' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$RELEASE_TAG" in
+            v1.1.*) approval=NONE ;;
+            v1.2.*) approval=REVIEWED-SCHEMA-3 ;;
+            v1.3.*) approval=REVIEWED-SCHEMA-4 ;;
+            *) echo "::error::No reviewed schema publication approval for this version"; exit 1 ;;
+          esac
+          [[ "$RELEASE_TAG" =~ ^v1\.[123]\.(0|[1-9][0-9]*)$ ]] || exit 1
+          echo "RELEASE_SCHEMA_APPROVAL=$approval" >> "$GITHUB_ENV"
       - name: Require stable version, protected trust root and delivery capability
         shell: bash
         run: |
