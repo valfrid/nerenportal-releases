@@ -91,9 +91,10 @@ jobs:
             v1.2.*) approval=REVIEWED-SCHEMA-3 ;;
             v1.3.*) approval=REVIEWED-SCHEMA-4 ;;
             v1.4.*) approval=REVIEWED-SCHEMA-5 ;;
+            v1.5.*) approval=REVIEWED-SCHEMA-6 ;;
             *) echo "::error::No reviewed schema publication approval for this version"; exit 1 ;;
           esac
-          [[ "$RELEASE_TAG" =~ ^v1\.[1234]\.(0|[1-9][0-9]*)$ ]] || exit 1
+          [[ "$RELEASE_TAG" =~ ^v1\.[12345]\.(0|[1-9][0-9]*)$ ]] || exit 1
           echo "RELEASE_SCHEMA_APPROVAL=$approval" >> "$GITHUB_ENV"
       - name: Require stable version, protected trust root and delivery capability
         shell: bash
