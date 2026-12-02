@@ -44,6 +44,7 @@ jobs:
           grep -Fq 'RETRY-INSTALLER' .github/workflows/portal-release.yml
           grep -Fq 'PORTAL_INSTALLER_DISPATCH_TOKEN' .github/workflows/portal-release.yml
           node --test scripts/resolve-release-candidate.test.mjs
+          node --test scripts/release-notes-guard.test.mjs
           grep -Fq "github.event_name == 'workflow_dispatch'" .github/workflows/portal-release.yml
           grep -Fq "gh release create" .github/workflows/portal-release.yml
           echo 'Read-only workflow guard check passed.'
@@ -201,6 +202,29 @@ jobs:
           }
           console.log('Unsigned manifest and reviewed schema '+m.targetSchema+' source verified');
           NODE
+      - name: Require new reviewed Swedish notes against the last signed release
+        if: ${{ inputs.operation != 'RETRY-INSTALLER' }}
+        env:
+          BASE_VERSION: ${{ steps.candidate.outputs.base_version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$BASE_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$BASE_VERSION" = "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)"
+          previous="$(mktemp -d)"
+          export PREVIOUS_RELEASE_DIR="$previous"
+          gh release download "$BASE_VERSION" --pattern 'release-manifest.json' --pattern 'release-manifest.sig' --dir "$previous"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import {verifySignedRelease} from './frozen-source/src/installer-release.js';
+          import {requireFreshReleaseNotes} from './scripts/release-notes-guard.mjs';
+          const p=process.env.PREVIOUS_RELEASE_DIR+'/';
+          const old=await verifySignedRelease(fs.readFileSync(p+'release-manifest.json','utf8'),fs.readFileSync(p+'release-manifest.sig','utf8'),process.env.EXPECTED_PUBLIC_KEY);
+          if(old.version!==process.env.BASE_VERSION)throw Error('Previous signed version mismatch');
+          const candidate=JSON.parse(fs.readFileSync('frozen-source/.release-work/'+process.env.RELEASE_TAG+'/release-manifest.json','utf8'));
+          requireFreshReleaseNotes(old.notes?.sv,candidate.notes?.sv);
+          console.log('Reviewed release notes differ from the last signed release.');
+          NODE
       - name: Verify trusted signing identity; sign and independently check archived bytes
         if: ${{ inputs.operation != 'RETRY-INSTALLER' }}
         working-directory: frozen-source
@@ -278,6 +302,8 @@ jobs:
           No family Worker/D1 was changed by this publication.
           Installer is updated by the subsequent audited delivery job.
           NOTES
+          printf '\n## Vad är nytt?\n\n' >> /tmp/portal-release-notes.md
+          node --input-type=module -e 'import fs from "node:fs"; import {normalizeReleaseNotes} from "./scripts/release-notes-guard.mjs"; console.log(normalizeReleaseNotes(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).notes.sv));' "$dir/release-manifest.json" >> /tmp/portal-release-notes.md
           gh release create "$RELEASE_TAG" \
             "$dir/portal-worker-package.tar.gz" \
             "$dir/schema-migrations.tar.gz" \
