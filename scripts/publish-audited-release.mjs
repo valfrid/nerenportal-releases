@@ -10,7 +10,7 @@ const assert=(ok,code)=>{if(!ok)throw Error(code);};
 const sameDraft=(r,id,tag)=>r?.id===id&&r.tag_name===tag&&r.draft===true&&r.prerelease===false&&r.target_commitish==='main';
 
 export async function publishAuditedRelease({tag,body,files,token,fetchImpl=fetch,log=console.log,pause=ms=>new Promise(r=>setTimeout(r,ms))}){
- assert(/^v1\.[1-5]\.(0|[1-9][0-9]*)$/.test(tag||''),'INVALID_RELEASE_TAG');
+ assert(/^v1\.[1-6]\.(0|[1-9][0-9]*)$/.test(tag||''),'INVALID_RELEASE_TAG');
  assert(typeof token==='string'&&token.length>0&&typeof body==='string'&&body.length>0,'MISSING_PUBLISH_INPUT');
  assert(files instanceof Map&&files.size===ASSETS.length&&ASSETS.every(n=>files.get(n) instanceof Uint8Array&&files.get(n).byteLength>0),'INVALID_ASSET_SET');
  const expected=new Map(ASSETS.map(n=>[n,{size:files.get(n).byteLength,digest:digest(files.get(n))}]));

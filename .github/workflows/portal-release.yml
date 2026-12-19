@@ -2,7 +2,7 @@ name: Family Portal delivery – verify, sign, publish, update Installer
 run-name: "Family Portal ${{ inputs.version || 'AUTO' }} / ${{ inputs.operation }}"
 on:
   pull_request:
-    paths: ['.github/workflows/portal-release.yml']
+    paths: ['.github/workflows/portal-release.yml', 'scripts/**']
   workflow_dispatch:
     inputs:
       operation:
