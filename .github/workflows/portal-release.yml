@@ -48,6 +48,18 @@ jobs:
           grep -Fq "github.event_name == 'workflow_dispatch'" .github/workflows/portal-release.yml
           grep -Fq 'node scripts/publish-audited-release.mjs' .github/workflows/portal-release.yml
           node --test scripts/publish-audited-release.test.mjs
+          # Execute the same approval gate used by the publisher; keep the version
+          # allowlist and approval mapping in sync without enabling future minors.
+          awk '/^      - name: Select exact reviewed schema publication approval/{found=1;next} found && /^      - name:/{exit} found && /^          /{sub(/^          /,""); print}' .github/workflows/portal-release.yml >/tmp/schema-approval.sh
+          for pair in 'v1.5.13 REVIEWED-SCHEMA-6' 'v1.6.0 REVIEWED-SCHEMA-7'; do
+            read -r tag expected <<< "$pair"
+            RELEASE_TAG="$tag" GITHUB_ENV=/tmp/schema-approval.env bash /tmp/schema-approval.sh
+            grep -Fxq "RELEASE_SCHEMA_APPROVAL=$expected" /tmp/schema-approval.env
+            rm /tmp/schema-approval.env
+          done
+          if RELEASE_TAG=v1.7.0 GITHUB_ENV=/tmp/schema-approval.env bash /tmp/schema-approval.sh; then
+            echo "Unreviewed version accepted"; exit 1
+          fi
           echo 'Read-only workflow guard check passed.'
   release:
     if: ${{ github.repository == 'valfrid/nerenportal-releases' && github.ref == 'refs/heads/main' && github.actor == 'valfrid' && github.event_name == 'workflow_dispatch' }}
@@ -97,7 +109,7 @@ jobs:
             v1.6.*) approval=REVIEWED-SCHEMA-7 ;;
             *) echo "::error::No reviewed schema publication approval for this version"; exit 1 ;;
           esac
-          [[ "$RELEASE_TAG" =~ ^v1\.[12345]\.(0|[1-9][0-9]*)$ ]] || exit 1
+          [[ "$RELEASE_TAG" =~ ^v1\.[123456]\.(0|[1-9][0-9]*)$ ]] || exit 1
           echo "RELEASE_SCHEMA_APPROVAL=$approval" >> "$GITHUB_ENV"
       - name: Require stable version, protected trust root and delivery capability
         shell: bash
