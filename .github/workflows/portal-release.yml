@@ -94,6 +94,7 @@ jobs:
             v1.3.*) approval=REVIEWED-SCHEMA-4 ;;
             v1.4.*) approval=REVIEWED-SCHEMA-5 ;;
             v1.5.*) approval=REVIEWED-SCHEMA-6 ;;
+            v1.6.*) approval=REVIEWED-SCHEMA-7 ;;
             *) echo "::error::No reviewed schema publication approval for this version"; exit 1 ;;
           esac
           [[ "$RELEASE_TAG" =~ ^v1\.[12345]\.(0|[1-9][0-9]*)$ ]] || exit 1
